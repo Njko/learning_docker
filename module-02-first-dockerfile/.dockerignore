@@ -1,0 +1,10 @@
+# Ignore version control
+.git
+.gitignore
+
+# Ignore documentation
+*.md
+
+# Ignore OS files
+.DS_Store
+Thumbs.db

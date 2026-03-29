@@ -1,0 +1,35 @@
+# Docker Compose for Android CI
+# Usage: docker compose run android-ci
+
+services:
+  android-ci:
+    build:
+      context: ../module-07-optimization
+      dockerfile: Dockerfile
+    volumes:
+      # Mount your Android project source code
+      - ../module-04-build-app/sample-app:/workspace
+      # Persist Gradle cache between runs
+      - gradle-cache:/home/ci/.gradle
+      # Output build artifacts to host
+      - ./build-output:/workspace/app/build/outputs
+    environment:
+      - CI_BUILD=true
+      - CI_RUN_TESTS=true
+      - CI_RUN_LINT=true
+
+  # Optional: just open a shell in the CI environment
+  android-shell:
+    build:
+      context: ../module-07-optimization
+      dockerfile: Dockerfile
+    volumes:
+      - ../module-04-build-app/sample-app:/workspace
+      - gradle-cache:/home/ci/.gradle
+    entrypoint: /bin/bash
+    stdin_open: true
+    tty: true
+
+volumes:
+  gradle-cache:
+    name: android-gradle-cache

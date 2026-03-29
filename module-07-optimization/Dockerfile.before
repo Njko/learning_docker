@@ -1,0 +1,65 @@
+# Module 7: UNOPTIMIZED Android CI Image
+# This Dockerfile works, but has several problems:
+#   - Single stage (download tools bloat the final image)
+#   - Separate RUN lines (extra layers, cleanup doesn't save space)
+#   - No apt cleanup
+#   - Runs as root
+#   - No version pinning via ARGs
+#   - No metadata labels
+#   - No --no-install-recommends
+
+FROM ubuntu:latest
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# --- Problem: Separate RUN lines create unnecessary layers ---
+
+RUN apt-get update
+
+RUN apt-get install -y openjdk-17-jdk-headless
+
+RUN apt-get install -y wget unzip git curl
+
+# --- Problem: No version pinning -- this URL could change or break ---
+
+ENV ANDROID_HOME=/opt/android-sdk
+
+RUN mkdir -p $ANDROID_HOME/cmdline-tools
+
+RUN wget -q "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" \
+        -O /tmp/cmdline-tools.zip
+
+RUN unzip -q /tmp/cmdline-tools.zip -d $ANDROID_HOME/cmdline-tools
+
+RUN mv $ANDROID_HOME/cmdline-tools/cmdline-tools $ANDROID_HOME/cmdline-tools/latest
+
+# --- Problem: Cleanup in a separate layer doesn't reduce image size ---
+RUN rm /tmp/cmdline-tools.zip
+
+ENV PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/build-tools/34.0.0:$PATH"
+
+RUN yes | sdkmanager --licenses > /dev/null 2>&1
+
+RUN sdkmanager "platform-tools" "build-tools;34.0.0" "platforms;android-34"
+
+# --- Problem: No cleanup of apt cache ---
+# The apt lists and cache are still in the image, wasting ~50-100MB
+
+ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV ANDROID_SDK_ROOT=$ANDROID_HOME
+
+ENV GRADLE_USER_HOME=/root/.gradle
+ENV GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=4"
+
+ENV CI_BUILD=true
+ENV CI_RUN_TESTS=true
+ENV CI_RUN_LINT=true
+
+# --- Problem: No non-root user -- container runs as root ---
+
+COPY ci-entrypoint.sh /usr/local/bin/ci-entrypoint.sh
+RUN chmod +x /usr/local/bin/ci-entrypoint.sh
+
+WORKDIR /workspace
+
+ENTRYPOINT ["/usr/local/bin/ci-entrypoint.sh"]

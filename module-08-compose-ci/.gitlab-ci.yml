@@ -1,0 +1,46 @@
+# Example GitLab CI configuration using our Android CI image
+
+image: registry.gitlab.com/$CI_PROJECT_PATH/android-ci:latest
+
+variables:
+  GRADLE_OPTS: "-Dorg.gradle.daemon=false"
+
+cache:
+  key: gradle-cache
+  paths:
+    - .gradle/
+
+stages:
+  - build
+  - test
+  - analyze
+
+build:
+  stage: build
+  script:
+    - ./gradlew assembleDebug --no-daemon
+  artifacts:
+    paths:
+      - app/build/outputs/apk/
+    expire_in: 1 week
+
+unit-tests:
+  stage: test
+  script:
+    - ./gradlew test --no-daemon
+  artifacts:
+    when: always
+    paths:
+      - app/build/reports/tests/
+    reports:
+      junit: app/build/test-results/*/TEST-*.xml
+
+lint:
+  stage: analyze
+  script:
+    - ./gradlew lint --no-daemon
+  artifacts:
+    when: always
+    paths:
+      - app/build/reports/lint-results*.html
+  allow_failure: true
